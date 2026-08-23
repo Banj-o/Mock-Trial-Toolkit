@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      :root {
+        --sheet-bg: #ffffff;
+        --page-bg: #f8f9fa;
+        --text: #111111;
+        --muted: #6f6f6f;
+        --border: #e7e7e7;
+        --blue: #0f2557;
+        --chip-bg: #f1f3f7;
+        --chip-border: #d9e1ef;
+        --highlight: #fff3a3;
+        --highlight-hover: #ffe066;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: var(--page-bg);
+        color: var(--text);
+      }
+
+      .sheet {
+        max-width: 1100px;
+        margin: 0 auto;
+        background: var(--sheet-bg);
+        border: 1px solid #d9d9d9;
+        border-radius: 8px;
+        padding: 20px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .statement-header {
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 2px solid #e5e5e5;
+      }
+
+      .statement-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--blue);
+        margin-bottom: 4px;
+      }
+
+      .statement-meta {
+        font-size: 14px;
+        color: #555;
+      }
+
+      .status-message {
+        margin-bottom: 14px;
+        font-size: 13px;
+        color: #555;
+      }
+
+      .transcript {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-family: Georgia, "Times New Roman", serif;
+      }
+
+      .transcript-line {
+        display: grid;
+        grid-template-columns: 44px 1fr;
+        gap: 12px;
+        align-items: start;
+        padding: 6px 0;
+        border-bottom: 1px solid #eeeeee;
+      }
+
+      .line-number-button {
+        background: none;
+        border: none;
+        padding: 0;
+        margin: 0;
+        text-align: right;
+        font-weight: 700;
+        color: #1a3a6b;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 15px;
+        user-select: none;
+      }
+
+      .transcript-text {
+        white-space: pre-wrap;
+        word-break: break-word;
+        line-height: 1.5;
+        user-select: text;
+      }
+
+      .annotation-highlight {
+        background: var(--highlight);
+        cursor: pointer;
+        border-radius: 2px;
+        padding: 0 1px;
+      }
+
+      .annotation-highlight:hover,
+      .annotation-highlight:focus {
+        background: var(--highlight-hover);
+        outline: 1px solid #c9a400;
+      }
+
+      .empty-state {
+        color: #666;
+        font-size: 14px;
+      }
+
+      .context-menu {
+        position: fixed;
+        display: none;
+        min-width: 180px;
+        background: #ffffff;
+        border: 1px solid #d9d9d9;
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        padding: 6px 0;
+        z-index: 9999;
+      }
+
+      .context-menu.active {
+        display: block;
+      }
+
+      .context-menu-item {
+        display: block;
+        width: 100%;
+        background: none;
+        border: none;
+        text-align: left;
+        padding: 10px 14px;
+        font-size: 14px;
+        cursor: pointer;
+        color: #1f1f1f;
+      }
+
+      .context-menu-item:hover,
+      .context-menu-item:focus {
+        background: #eef4ff;
+      }
+
+      .drawer-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.25);
+        display: none;
+        z-index: 9998;
+      }
+
+      .drawer-overlay.active {
+        display: block;
+      }
+
+      .comment-drawer {
+        position: fixed;
+        left: 50%;
+        bottom: 0;
+        transform: translateX(-50%) translateY(100%);
+        width: min(780px, 96vw);
+        height: min(72vh, 760px);
+        background: #ffffff;
+        border-top-left-radius: 22px;
+        border-top-right-radius: 22px;
+        box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+        transition: transform 0.25s ease;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .comment-drawer.active {
+        transform: translateX(-50%) translateY(0);
+      }
+
+      .drawer-handle-wrap {
+        display: flex;
+        justify-content: center;
+        padding-top: 10px;
+        padding-bottom: 4px;
+      }
+
+      .drawer-handle {
+        width: 44px;
+        height: 5px;
+        border-radius: 999px;
+        background: #d0d0d0;
+      }
+
+      .drawer-header {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        padding: 10px 18px 12px;
+        border-bottom: 1px solid #ececec;
+      }
+
+      .drawer-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: #111;
+      }
+
+      .drawer-close {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        font-size: 30px;
+        line-height: 1;
+        cursor: pointer;
+        color: #444;
+      }
+
+      .drawer-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px 18px 0;
+        background: #fff;
+      }
+
+      .drawer-selected-text {
+        margin-bottom: 14px;
+        padding: 12px 14px;
+        background: #f7f7f7;
+        border: 1px solid #ececec;
+        border-radius: 14px;
+      }
+
+      .drawer-selected-label {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #666;
+        margin-bottom: 6px;
+      }
+
+      .drawer-selected-content {
+        font-size: 15px;
+        line-height: 1.45;
+        color: #111;
+        white-space: pre-wrap;
+      }
+
+      .comment-count {
+        text-align: center;
+        font-size: 18px;
+        font-weight: 700;
+        color: #111;
+        margin: 4px 0 16px;
+      }
+
+      .comment-list {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding-bottom: 18px;
+      }
+
+      .comment-row {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      .comment-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #d4d4d4, #bbbbbb);
+        flex: 0 0 auto;
+      }
+
+      .comment-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .comment-author {
+        font-size: 14px;
+        font-weight: 700;
+        color: #666;
+        margin-bottom: 4px;
+      }
+
+      .comment-text {
+        font-size: 24px;
+        line-height: 1.25;
+        color: #111;
+        margin-bottom: 8px;
+        word-break: break-word;
+      }
+
+      .comment-meta {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: #8a8a8a;
+        margin-bottom: 8px;
+      }
+
+      .comment-tag-list {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .comment-tag-pill {
+        background: var(--chip-bg);
+        color: #3d4f73;
+        border: 1px solid var(--chip-border);
+        border-radius: 999px;
+        padding: 3px 8px;
+        font-size: 12px;
+      }
+
+      .comment-empty {
+        color: #777;
+        font-size: 15px;
+        padding: 12px 0 22px;
+        text-align: center;
+      }
+
+      .drawer-footer {
+        border-top: 1px solid #ececec;
+        padding: 12px 14px 14px;
+        background: #fff;
+      }
+
+      .drawer-tag-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .drawer-tag-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f4f4f4;
+        border: 1px solid #dddddd;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 13px;
+        color: #333;
+      }
+
+      .drawer-input-row {
+        display: grid;
+        grid-template-columns: 42px 1fr auto;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .current-user-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #ff8f3f, #ff6200);
+        color: #fff;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+      }
+
+      .drawer-comment-input {
+        width: 100%;
+        border: none;
+        background: #f3f3f3;
+        border-radius: 999px;
+        padding: 12px 16px;
+        font-size: 16px;
+        outline: none;
+      }
+
+      .drawer-comment-input:focus {
+        background: #ededed;
+      }
+
+      .drawer-post-button {
+        border: none;
+        background: #0f2557;
+        color: #fff;
+        border-radius: 999px;
+        padding: 11px 16px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .drawer-post-button:disabled {
+        background: #9aa6bb;
+        cursor: not-allowed;
+      }
+
+      @media (max-width: 900px) {
+        .comment-text {
+          font-size: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <? if (!witness) { ?>
+        <div class="empty-state">Witness not found.</div>
+      <? } else { ?>
+        <div class="statement-header">
+          <div class="statement-title"><?= witness.name ?></div>
+          <div class="statement-meta"><?= witness.side ?> Witness Statement</div>
+        </div>
+
+        <div id="status-message" class="status-message">
+          Highlight text within a single witness line, then right-click to add a comment.
+        </div>
+
+        <div id="transcript" class="transcript" aria-label="Witness statement transcript">
+          <? if (!witness.lines || witness.lines.length === 0) { ?>
+            <div class="empty-state">No statement lines available.</div>
+          <? } else { ?>
+            <? witness.lines.forEach(function(line) { ?>
+              <div class="transcript-line">
+                <button type="button" class="line-number-button"><?= line.number ?></button>
+                <div
+                  class="transcript-text"
+                  data-line-id="<?= line.id ?>"
+                  data-line-text="<?= line.text ?>">
+                  <?= line.text ?>
+                </div>
+              </div>
+            <? }); ?>
+          <? } ?>
+        </div>
+      <? } ?>
+    </div>
+
+    <div id="context-menu" class="context-menu">
+      <button type="button" class="context-menu-item" onclick="openCommentDrawerForSelection()">Add Comment</button>
+    </div>
+
+    <div id="drawer-overlay" class="drawer-overlay"></div>
+
+    <div id="comment-drawer" class="comment-drawer" aria-hidden="true">
+      <div class="drawer-handle-wrap">
+        <div class="drawer-handle"></div>
+      </div>
+      <div class="drawer-header">
+        <div class="drawer-title">Comments</div>
+        <button type="button" class="drawer-close" onclick="closeCommentDrawer()">×</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="drawer-selected-text">
+          <div class="drawer-selected-label">Selected Text</div>
+          <div id="drawer-selected-content" class="drawer-selected-content">No text selected.</div>
+        </div>
+
+        <div id="comment-count" class="comment-count">0 comments</div>
+        <div id="comment-list" class="comment-list"></div>
+      </div>
+
+      <div class="drawer-footer">
+        <div class="drawer-tag-row">
+          <label class="drawer-tag-chip"><input type="checkbox" value="Cross"> Cross</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Direct"> Direct</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Defense"> Defense</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Prosecution"> Prosecution</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Potential Objection"> Potential Objection</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Impeachment"> Impeachment</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Closing"> Closing</label>
+          <label class="drawer-tag-chip"><input type="checkbox" value="Hot Fact"> Hot Fact</label>
+        </div>
+
+        <div class="drawer-input-row">
+          <div class="current-user-avatar">R</div>
+          <input id="drawer-comment-input" class="drawer-comment-input" type="text" placeholder="Add comment...">
+          <button id="drawer-post-button" class="drawer-post-button" type="button" onclick="saveDrawerComment('<?= witness ? witness.id : '' ?>', '<?= witness ? witness.name : '' ?>')">Post</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let currentSelectedAffidavitText = '';
+      let currentSelectedLineId = '';
+      let loadedAnnotations = [];
+      let activeAnnotationGroupKey = '';
+
+      function escapeHtml(text) {
+        return String(text || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function makeAnnotationGroupKey(lineId, selectedText) {
+        return lineId + '||' + selectedText;
+      }
+
+      function captureSelectionData() {
+        const selection = window.getSelection();
+        const status = document.getElementById('status-message');
+
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+          status.textContent = 'Please highlight text within a single witness line first.';
+          return false;
+        }
+
+        const range = selection.getRangeAt(0);
+        const startElement = range.startContainer.nodeType === Node.TEXT_NODE
+          ? range.startContainer.parentElement
+          : range.startContainer;
+        const endElement = range.endContainer.nodeType === Node.TEXT_NODE
+          ? range.endContainer.parentElement
+          : range.endContainer;
+
+        const startLine = startElement.closest('.transcript-text');
+        const endLine = endElement.closest('.transcript-text');
+
+        if (!startLine || !endLine || startLine !== endLine) {
+          status.textContent = 'Please select text within a single witness line only.';
+          return false;
+        }
+
+        const selectedText = selection.toString().trim();
+        if (!selectedText) {
+          status.textContent = 'Please highlight text before adding a comment.';
+          return false;
+        }
+
+        currentSelectedAffidavitText = selectedText;
+        currentSelectedLineId = startLine.getAttribute('data-line-id');
+        activeAnnotationGroupKey = makeAnnotationGroupKey(currentSelectedLineId, currentSelectedAffidavitText);
+        return true;
+      }
+
+      function hideContextMenu() {
+        document.getElementById('context-menu').classList.remove('active');
+      }
+
+      function showContextMenu(x, y) {
+        const menu = document.getElementById('context-menu');
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+        menu.classList.add('active');
+      }
+
+      function openCommentDrawer() {
+        document.getElementById('drawer-overlay').classList.add('active');
+        document.getElementById('comment-drawer').classList.add('active');
+        document.getElementById('comment-drawer').setAttribute('aria-hidden', 'false');
+      }
+
+      function closeCommentDrawer() {
+        document.getElementById('drawer-overlay').classList.remove('active');
+        document.getElementById('comment-drawer').classList.remove('active');
+        document.getElementById('comment-drawer').setAttribute('aria-hidden', 'true');
+        document.getElementById('drawer-comment-input').value = '';
+        clearDrawerTags();
+      }
+
+      function clearDrawerTags() {
+        document.querySelectorAll('.drawer-tag-row input[type="checkbox"]').forEach(function(input) {
+          input.checked = false;
+        });
+      }
+
+      function openCommentDrawerForSelection() {
+        hideContextMenu();
+
+        if (!captureSelectionData()) {
+          alert('Please highlight text within a single witness line first.');
+          return;
+        }
+
+        document.getElementById('drawer-selected-content').textContent = currentSelectedAffidavitText;
+        renderCommentsForActiveSelection();
+        openCommentDrawer();
+      }
+
+      function renderCommentsForActiveSelection() {
+        const comments = loadedAnnotations.filter(function(annotation) {
+          return makeAnnotationGroupKey(annotation.lineId, annotation.selectedText) === activeAnnotationGroupKey;
+        });
+
+        const commentList = document.getElementById('comment-list');
+        const commentCount = document.getElementById('comment-count');
+
+        commentCount.textContent = comments.length + (comments.length === 1 ? ' comment' : ' comments');
+
+        if (comments.length === 0) {
+          commentList.innerHTML = '<div class="comment-empty">No comments yet. Add the first comment below.</div>';
+          return;
+        }
+
+        commentList.innerHTML = comments.map(function(comment, index) {
+          const tagsHtml = comment.tags && comment.tags.length
+            ? '<div class="comment-tag-list">' + comment.tags.map(function(tag) {
+                return '<span class="comment-tag-pill">' + escapeHtml(tag) + '</span>';
+              }).join('') + '</div>'
+            : '';
+
+          const authorName = 'Team Member ' + (index + 1);
+          const createdAt = comment.createdAt ? new Date(comment.createdAt).toLocaleDateString() : 'Just now';
+
+          return '' +
+            '<div class="comment-row">' +
+              '<div class="comment-avatar"></div>' +
+              '<div class="comment-main">' +
+                '<div class="comment-author">' + authorName + '</div>' +
+                '<div class="comment-text">' + escapeHtml(comment.commentText) + '</div>' +
+                '<div class="comment-meta">' +
+                  '<span>' + escapeHtml(createdAt) + '</span>' +
+                  '<span>Reply</span>' +
+                '</div>' +
+                tagsHtml +
+              '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      function saveDrawerComment(witnessId, witnessName) {
+        const status = document.getElementById('status-message');
+        const commentInput = document.getElementById('drawer-comment-input');
+        const commentText = commentInput.value.trim();
+
+        if (!currentSelectedAffidavitText || !currentSelectedLineId) {
+          status.textContent = 'No affidavit text selected.';
+          alert('Please highlight affidavit text first.');
+          return;
+        }
+
+        if (!commentText) {
+          status.textContent = 'Please enter a comment before posting.';
+          alert('Please enter a comment.');
+          return;
+        }
+
+        const tags = Array.from(
+          document.querySelectorAll('.drawer-tag-row input[type="checkbox"]:checked')
+        ).map(function(input) {
+          return input.value;
+        });
+
+        const payload = {
+          witnessId: witnessId,
+          witnessName: witnessName,
+          lineId: currentSelectedLineId,
+          selectedText: currentSelectedAffidavitText,
+          commentText: commentText,
+          tags: tags
+        };
+
+        status.textContent = 'Saving comment...';
+
+        google.script.run
+          .withSuccessHandler(function(result) {
+            status.textContent = result.message;
+            commentInput.value = '';
+            clearDrawerTags();
+            loadAnnotations(witnessId, true);
+          })
+          .withFailureHandler(function(error) {
+            status.textContent = 'Error saving comment.';
+            alert('Error saving comment: ' + error.message);
+            console.error(error);
+          })
+          .saveWitnessComment(payload);
+      }
+
+      function highlightAnnotations() {
+        const textBlocks = document.querySelectorAll('.transcript-text');
+
+        textBlocks.forEach(function(block) {
+          const originalText = block.getAttribute('data-line-text');
+          const lineId = block.getAttribute('data-line-id');
+
+          if (!originalText || !lineId) {
+            return;
+          }
+
+          let html = escapeHtml(originalText);
+
+          const lineAnnotations = loadedAnnotations.filter(function(annotation) {
+            return annotation.lineId === lineId && annotation.selectedText;
+          });
+
+          const uniqueSelections = [];
+          const seenKeys = {};
+
+          lineAnnotations.forEach(function(annotation) {
+            const key = makeAnnotationGroupKey(annotation.lineId, annotation.selectedText);
+            if (!seenKeys[key]) {
+              seenKeys[key] = true;
+              uniqueSelections.push(annotation);
+            }
+          });
+
+          uniqueSelections.forEach(function(annotation) {
+            const escapedSelected = escapeHtml(annotation.selectedText);
+            const groupKey = makeAnnotationGroupKey(annotation.lineId, annotation.selectedText);
+
+            if (html.indexOf(escapedSelected) !== -1) {
+              html = html.replace(
+                escapedSelected,
+                '<span class="annotation-highlight" tabindex="0" data-group-key="' +
+                  escapeHtml(groupKey) +
+                  '">' +
+                  escapedSelected +
+                '</span>'
+              );
+            }
+          });
+
+          block.innerHTML = html;
+        });
+
+        bindAnnotationClicks();
+      }
+
+      function bindAnnotationClicks() {
+        document.querySelectorAll('.annotation-highlight').forEach(function(el) {
+          el.addEventListener('click', function() {
+            activeAnnotationGroupKey = el.getAttribute('data-group-key');
+            const parts = activeAnnotationGroupKey.split('||');
+            currentSelectedLineId = parts[0] || '';
+            currentSelectedAffidavitText = parts.slice(1).join('||') || '';
+            document.getElementById('drawer-selected-content').textContent = currentSelectedAffidavitText || 'No text selected.';
+            renderCommentsForActiveSelection();
+            openCommentDrawer();
+          });
+        });
+      }
+
+      function loadAnnotations(witnessId, reopenDrawer) {
+        google.script.run
+          .withSuccessHandler(function(result) {
+            loadedAnnotations = result || [];
+            highlightAnnotations();
+            if (reopenDrawer && activeAnnotationGroupKey) {
+              renderCommentsForActiveSelection();
+              openCommentDrawer();
+            }
+          })
+          .withFailureHandler(function(error) {
+            console.error(error);
+            document.getElementById('status-message').textContent = 'Error loading annotations.';
+          })
+          .getWitnessComments(witnessId);
+      }
+
+      document.addEventListener('contextmenu', function(event) {
+        const target = event.target;
+        const withinTranscript = target.closest('.transcript-text, .annotation-highlight');
+
+        if (!withinTranscript) {
+          hideContextMenu();
+          return;
+        }
+
+        const hasValidSelection = captureSelectionData();
+
+        if (!hasValidSelection) {
+          hideContextMenu();
+          return;
+        }
+
+        event.preventDefault();
+        showContextMenu(event.clientX, event.clientY);
+      });
+
+      document.addEventListener('click', function(event) {
+        const menu = document.getElementById('context-menu');
+        if (!menu.contains(event.target)) {
+          hideContextMenu();
+        }
+      });
+
+      document.getElementById('drawer-overlay').addEventListener('click', closeCommentDrawer);
+
+      document.addEventListener('scroll', function() {
+        hideContextMenu();
+      }, true);
+
+      document.addEventListener('copy', function(event) {
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+          return;
+        }
+
+        const anchorNode = selection.anchorNode;
+        if (!anchorNode) {
+          return;
+        }
+
+        const container = anchorNode.nodeType === Node.ELEMENT_NODE
+          ? anchorNode
+          : anchorNode.parentElement;
+
+        if (!container || !container.closest('.transcript')) {
+          return;
+        }
+
+        const selectedText = selection.toString();
+        if (!selectedText) {
+          return;
+        }
+
+        const normalizedText = selectedText
+          .replace(/\s*\n\s*/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        event.clipboardData.setData('text/plain', normalizedText);
+        event.preventDefault();
+      });
+
+      loadAnnotations('<?= witness ? witness.id : '' ?>');
+    </script>
+  </body>
+</html>
